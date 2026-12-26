@@ -1,0 +1,57 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isThawabAdmin() {
+      return signedIn() &&
+        request.auth.token.email == 'alray8519@gmail.com';
+    }
+
+    match /users/{uid} {
+      allow read: if isThawabAdmin() ||
+        (signedIn() && request.auth.uid == uid);
+
+      allow create: if isThawabAdmin() ||
+        (signedIn() && request.auth.uid == uid &&
+         !request.resource.data.keys().hasAny(['reportSubscription']));
+
+      allow update: if isThawabAdmin() ||
+        (signedIn() && request.auth.uid == uid &&
+         !request.resource.data.diff(resource.data)
+           .affectedKeys().hasAny(['reportSubscription']));
+    }
+
+    match /reportPaymentRequests/{requestId} {
+      // A user can submit only a request for their own account.
+      // Receipt image fields are deliberately not accepted.
+      allow create: if signedIn() &&
+        request.resource.data.keys().hasOnly([
+          'uid', 'userName', 'email', 'senderName', 'senderPhone',
+          'amount', 'currency', 'status', 'createdAt', 'createdAtServer'
+        ]) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.userName is string &&
+        request.resource.data.email == request.auth.token.email &&
+        request.resource.data.senderName is string &&
+        request.resource.data.senderName.size() > 0 &&
+        request.resource.data.senderName.size() <= 80 &&
+        request.resource.data.senderPhone is string &&
+        request.resource.data.senderPhone.matches('^01[0-9]{9}$') &&
+        request.resource.data.amount == 10 &&
+        request.resource.data.currency == 'EGP' &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.createdAt is int &&
+        request.resource.data.createdAtServer == request.time;
+
+      // Users can read only their own requests; admins can review all.
+      allow get, list: if isThawabAdmin() ||
+        (signedIn() && resource.data.uid == request.auth.uid);
+
+      // Only the admin may approve/reject or delete a request.
+      allow update, delete: if isThawabAdmin();
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "ثواب – THAWAB",
+  "short_name": "ثواب",
+  "description": "رفيقك للذكر والقرآن",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f3ec",
+  "theme_color": "#0f5c52"
+}
